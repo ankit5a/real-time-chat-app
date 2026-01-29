@@ -459,8 +459,8 @@ This project is licensed under the MIT License - free for personal and commercia
 
 **Your Name**
 
-- GitHub: [@yourusername](https://github.com/yourusername)
-- Email: your.email@example.com
+- GitHub: [@ankit5a](https://github.com/ankit5a)
+- Email: ankit.anand4n@gmail.com
 
 ## 🙏 Acknowledgments
 
@@ -473,8 +473,8 @@ This project is licensed under the MIT License - free for personal and commercia
 
 ## 📞 Support
 
-- 📧 Email: your.email@example.com
-- 🐛 Issues: [GitHub Issues](https://github.com/yourusername/chat-app/issues)
+- 📧 Email: ankit.anand4n@gmail.com
+- 🐛 Issues: [GitHub Issues](https://github.com/ankit5a/real-time-chat-app/issues)
 - 📖 Docs: Check QUICKSTART.md for quick setup
 
 ---
