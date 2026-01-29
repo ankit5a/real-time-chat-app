@@ -13,6 +13,7 @@ import EmojiPicker from "emoji-picker-react";
 import { useSocket } from "../context/SocketContext";
 import { formatMessageTime, formatLastSeen } from "../utils/dateUtils";
 import axios from "../config/axios";
+import { toast } from "react-toastify";
 
 const ChatArea = ({ conversation, currentUser, onViewProfile }) => {
   const [messages, setMessages] = useState([]);
@@ -80,7 +81,10 @@ const ChatArea = ({ conversation, currentUser, onViewProfile }) => {
   // Close emoji picker when clicking outside
   useEffect(() => {
     const handleClickOutside = (event) => {
-      if (emojiPickerRef.current && !emojiPickerRef.current.contains(event.target)) {
+      if (
+        emojiPickerRef.current &&
+        !emojiPickerRef.current.contains(event.target)
+      ) {
         setShowEmojiPicker(false);
       }
     };
@@ -148,12 +152,12 @@ const ChatArea = ({ conversation, currentUser, onViewProfile }) => {
   const handleImageSelect = async (e) => {
     const file = e.target.files[0];
     if (!file || !file.type.startsWith("image/")) {
-      alert("Please select an image file");
+      toast.error("Please select a valid image file");
       return;
     }
 
     if (file.size > 5 * 1024 * 1024) {
-      alert("Image size must be less than 5MB");
+      toast.warning("Image size must be less than 5MB");
       return;
     }
 
@@ -176,9 +180,10 @@ const ChatArea = ({ conversation, currentUser, onViewProfile }) => {
           fileUrl: response.data.url,
         });
       }
+      toast.success("Image sent successfully 🚀");
     } catch (error) {
       console.error("Error uploading image:", error);
-      alert("Failed to upload image. Please try again.");
+      toast.error("Failed to upload image. Please try again");
     } finally {
       setUploading(false);
       if (fileInputRef.current) {
@@ -275,7 +280,7 @@ const ChatArea = ({ conversation, currentUser, onViewProfile }) => {
       <div className="bg-white border-b border-gray-200 p-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center space-x-3">
-            <div 
+            <div
               className="relative cursor-pointer"
               onClick={handleAvatarClick}
             >
@@ -388,7 +393,7 @@ const ChatArea = ({ conversation, currentUser, onViewProfile }) => {
 
       {/* Image Preview Modal */}
       {previewImage && (
-        <div 
+        <div
           className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4"
           onClick={() => setPreviewImage(null)}
         >
@@ -411,10 +416,7 @@ const ChatArea = ({ conversation, currentUser, onViewProfile }) => {
       <div className="bg-white border-t border-gray-200 p-4">
         {/* Emoji Picker */}
         {showEmojiPicker && (
-          <div 
-            ref={emojiPickerRef}
-            className="absolute bottom-20 left-4 z-50"
-          >
+          <div ref={emojiPickerRef} className="absolute bottom-20 left-4 z-50">
             <EmojiPicker
               onEmojiClick={handleEmojiClick}
               theme="light"

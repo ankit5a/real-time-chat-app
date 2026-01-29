@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { formatFullDateTime } from "../utils/dateUtils";
 import axios from "../config/axios";
+import { toast } from "react-toastify";
 
 const UserProfile = ({ user, currentUser, onClose, onUpdateProfile }) => {
   const [isEditing, setIsEditing] = useState(false);
@@ -23,12 +24,12 @@ const UserProfile = ({ user, currentUser, onClose, onUpdateProfile }) => {
   const handleAvatarChange = async (e) => {
     const file = e.target.files[0];
     if (!file || !file.type.startsWith("image/")) {
-      alert("Please select an image file");
+      toast.error("Please select an image file");
       return;
     }
 
     if (file.size > 5 * 1024 * 1024) {
-      alert("Image size must be less than 5MB");
+      toast.warning("Image size must be less than 5MB");
       return;
     }
 
@@ -51,10 +52,10 @@ const UserProfile = ({ user, currentUser, onClose, onUpdateProfile }) => {
         onUpdateProfile(response.data);
       }
 
-      alert("Profile picture updated successfully!");
+      toast.success("Profile picture updated successfully!");
     } catch (error) {
       console.error("Error updating avatar:", error);
-      alert("Failed to update profile picture. Please try again.");
+      toast.error("Failed to update profile picture. Please try again.");
     } finally {
       setUploading(false);
       if (fileInputRef.current) {
@@ -74,10 +75,10 @@ const UserProfile = ({ user, currentUser, onClose, onUpdateProfile }) => {
       }
 
       setIsEditing(false);
-      alert("Status updated successfully!");
+      toast.success("Status updated successfully!");
     } catch (error) {
       console.error("Error updating status:", error);
-      alert("Failed to update status");
+      toast.error("Failed to update status");
     }
   };
 

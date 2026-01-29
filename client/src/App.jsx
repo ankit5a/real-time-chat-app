@@ -4,6 +4,8 @@ import { SocketProvider } from "./context/SocketContext";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 import Chat from "./pages/Chat";
+import { ToastContainer } from "react-toastify";
+import "react-toastify/dist/ReactToastify.css";
 
 const PrivateRoute = ({ children }) => {
   const { user, loading } = useAuth();
@@ -44,6 +46,12 @@ function App() {
     <BrowserRouter>
       <AuthProvider>
         <SocketProvider>
+          <ToastContainer
+            position="top-right"
+            autoClose={3000}
+            hideProgressBar={false}
+            pauseOnHover
+          />
           <Routes>
             <Route
               path="/login"
