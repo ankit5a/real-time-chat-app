@@ -1,8 +1,8 @@
 import { useState, useEffect } from "react";
-import { Search, Plus, LogOut, X, Users } from "lucide-react";
+import { Search, Plus, LogOut, X, Users, Settings } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { formatMessageTime } from "../utils/dateUtils";
-import axios from "axios";
+import axios from "../config/axios";
 
 const Sidebar = ({
   conversations,
@@ -10,6 +10,7 @@ const Sidebar = ({
   onSelectConversation,
   onNewConversation,
   currentUser,
+  onViewProfile,
 }) => {
   const { logout } = useAuth();
   const [showNewChat, setShowNewChat] = useState(false);
@@ -73,10 +74,29 @@ const Sidebar = ({
     return otherUser?.avatar || "";
   };
 
+  const getOtherUser = (conversation) => {
+    if (conversation.isGroup) return null;
+    return conversation.participants.find((p) => p._id !== currentUser.id);
+  };
+
   const getLastMessagePreview = (conversation) => {
     if (!conversation.lastMessage) return "No messages yet";
     const content = conversation.lastMessage.content;
     return content.length > 40 ? content.substring(0, 40) + "..." : content;
+  };
+
+  const handleAvatarClick = (e, conversation) => {
+    e.stopPropagation();
+    const otherUser = getOtherUser(conversation);
+    if (otherUser && onViewProfile) {
+      onViewProfile(otherUser);
+    }
+  };
+
+  const handleCurrentUserAvatarClick = () => {
+    if (onViewProfile) {
+      onViewProfile(currentUser);
+    }
   };
 
   return (
@@ -84,13 +104,33 @@ const Sidebar = ({
       {/* Header */}
       <div className="p-4 border-b border-gray-200 bg-gradient-to-r from-primary-500 to-primary-600">
         <div className="flex items-center justify-between mb-4">
-          <h1 className="text-xl font-bold text-white">Messages</h1>
-          <button
-            onClick={logout}
-            className="p-2 hover:bg-white/10 rounded-lg transition"
-          >
-            <LogOut className="w-5 h-5 text-white" />
-          </button>
+          <div className="flex items-center space-x-3">
+            {/* Current user avatar - clickable */}
+            <img
+              src={currentUser?.avatar}
+              alt={currentUser?.username}
+              className="w-10 h-10 rounded-full object-cover cursor-pointer border-2 border-white/50 hover:border-white transition"
+              onClick={handleCurrentUserAvatarClick}
+              title="View your profile"
+            />
+            <h1 className="text-xl font-bold text-white">Messages</h1>
+          </div>
+          <div className="flex items-center space-x-1">
+            <button
+              onClick={handleCurrentUserAvatarClick}
+              className="p-2 hover:bg-white/10 rounded-lg transition"
+              title="Settings"
+            >
+              <Settings className="w-5 h-5 text-white" />
+            </button>
+            <button
+              onClick={logout}
+              className="p-2 hover:bg-white/10 rounded-lg transition"
+              title="Logout"
+            >
+              <LogOut className="w-5 h-5 text-white" />
+            </button>
+          </div>
         </div>
 
         <div className="flex items-center space-x-2">
@@ -133,11 +173,14 @@ const Sidebar = ({
               }`}
             >
               <div className="flex items-center space-x-3">
-                <div className="relative">
+                <div 
+                  className="relative"
+                  onClick={(e) => handleAvatarClick(e, conversation)}
+                >
                   <img
                     src={getConversationAvatar(conversation)}
                     alt={getConversationName(conversation)}
-                    className="w-12 h-12 rounded-full object-cover"
+                    className="w-12 h-12 rounded-full object-cover cursor-pointer hover:opacity-80 transition"
                   />
                   {!conversation.isGroup && (
                     <div

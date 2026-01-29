@@ -7,9 +7,10 @@ import {
   Calendar,
   Edit2,
   Save,
+  MessageCircle,
 } from "lucide-react";
 import { formatFullDateTime } from "../utils/dateUtils";
-import axios from "../config/axios"; // Change this import
+import axios from "../config/axios";
 
 const UserProfile = ({ user, currentUser, onClose, onUpdateProfile }) => {
   const [isEditing, setIsEditing] = useState(false);
@@ -21,32 +22,44 @@ const UserProfile = ({ user, currentUser, onClose, onUpdateProfile }) => {
 
   const handleAvatarChange = async (e) => {
     const file = e.target.files[0];
-    if (!file || !file.type.startsWith("image/")) return;
+    if (!file || !file.type.startsWith("image/")) {
+      alert("Please select an image file");
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      alert("Image size must be less than 5MB");
+      return;
+    }
 
     setUploading(true);
     try {
-      // Convert to base64 for demo (in production, upload to cloud storage)
-      const reader = new FileReader();
-      reader.onloadend = async () => {
-        const base64Image = reader.result;
+      // Upload to Cloudinary via our API
+      const formData = new FormData();
+      formData.append("avatar", file);
 
-        // Update user avatar
-        const response = await axios.patch("/api/auth/profile", {
-          avatar: base64Image,
-        });
+      const uploadResponse = await axios.post("/api/upload/avatar", formData, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
 
-        if (onUpdateProfile) {
-          onUpdateProfile(response.data);
-        }
+      // Update user profile with new avatar URL
+      const response = await axios.patch("/api/auth/profile", {
+        avatar: uploadResponse.data.url,
+      });
 
-        alert("Profile picture updated successfully!");
-      };
-      reader.readAsDataURL(file);
+      if (onUpdateProfile) {
+        onUpdateProfile(response.data);
+      }
+
+      alert("Profile picture updated successfully!");
     } catch (error) {
       console.error("Error updating avatar:", error);
-      alert("Failed to update profile picture");
+      alert("Failed to update profile picture. Please try again.");
     } finally {
       setUploading(false);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
     }
   };
 
@@ -227,12 +240,11 @@ const UserProfile = ({ user, currentUser, onClose, onUpdateProfile }) => {
           {!isOwnProfile && (
             <div className="border-t pt-6 space-y-3">
               <button
-                onClick={() => {
-                  /* Start conversation logic */
-                }}
-                className="w-full py-3 bg-primary-500 text-white rounded-lg hover:bg-primary-600 transition font-medium"
+                onClick={onClose}
+                className="w-full py-3 bg-primary-500 text-white rounded-lg hover:bg-primary-600 transition font-medium flex items-center justify-center space-x-2"
               >
-                Send Message
+                <MessageCircle className="w-5 h-5" />
+                <span>Send Message</span>
               </button>
               <button className="w-full py-3 border-2 border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition font-medium">
                 Block User

@@ -8,6 +8,7 @@ require("dotenv").config();
 const authRoutes = require("./routes/auth");
 const conversationRoutes = require("./routes/conversations");
 const messageRoutes = require("./routes/messages");
+const uploadRoutes = require("./routes/upload");
 const User = require("./models/User");
 const Message = require("./models/Message");
 const Conversation = require("./models/Conversation");
@@ -23,12 +24,13 @@ const io = socketIo(server, {
 
 // Middleware
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: "10mb" }));
 
 // Routes
 app.use("/api/auth", authRoutes);
 app.use("/api/conversations", conversationRoutes);
 app.use("/api/messages", messageRoutes);
+app.use("/api/upload", uploadRoutes);
 
 // MongoDB connection
 const MONGODB_URI =

@@ -6,5 +6,7 @@ const authMiddleware = require("../middleware/auth");
 router.post("/register", authController.register);
 router.post("/login", authController.login);
 router.get("/profile", authMiddleware, authController.getProfile);
+router.patch("/profile", authMiddleware, authController.updateProfile);
+router.get("/user/:id", authMiddleware, authController.getUserById);
 
 module.exports = router;

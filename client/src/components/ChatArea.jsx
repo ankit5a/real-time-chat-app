@@ -6,18 +6,26 @@ import {
   Phone,
   Video,
   Smile,
+  X,
+  Image as ImageIcon,
 } from "lucide-react";
+import EmojiPicker from "emoji-picker-react";
 import { useSocket } from "../context/SocketContext";
 import { formatMessageTime, formatLastSeen } from "../utils/dateUtils";
-import axios from "axios";
+import axios from "../config/axios";
 
-const ChatArea = ({ conversation, currentUser }) => {
+const ChatArea = ({ conversation, currentUser, onViewProfile }) => {
   const [messages, setMessages] = useState([]);
   const [newMessage, setNewMessage] = useState("");
   const [typing, setTyping] = useState(false);
   const [isTyping, setIsTyping] = useState(false);
+  const [showEmojiPicker, setShowEmojiPicker] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [previewImage, setPreviewImage] = useState(null);
   const messagesEndRef = useRef(null);
   const typingTimeoutRef = useRef(null);
+  const fileInputRef = useRef(null);
+  const emojiPickerRef = useRef(null);
   const { socket } = useSocket();
 
   useEffect(() => {
@@ -69,6 +77,18 @@ const ChatArea = ({ conversation, currentUser }) => {
     scrollToBottom();
   }, [messages]);
 
+  // Close emoji picker when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (emojiPickerRef.current && !emojiPickerRef.current.contains(event.target)) {
+        setShowEmojiPicker(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
   const fetchMessages = async () => {
     try {
       const response = await axios.get(`/api/messages/${conversation._id}`);
@@ -108,20 +128,63 @@ const ChatArea = ({ conversation, currentUser }) => {
 
     if (!newMessage.trim() || !socket) return;
 
-    console.log("Sending message with currentUser:", currentUser); // Debug log
-
     const messageData = {
       conversationId: conversation._id,
       content: newMessage.trim(),
-      senderId: currentUser.id || currentUser._id, // Fix: handle both id formats
+      senderId: currentUser.id || currentUser._id,
       messageType: "text",
     };
-
-    console.log("Message data being sent:", messageData); // Debug log
 
     socket.emit("send-message", messageData);
     setNewMessage("");
     setTyping(false);
+    setShowEmojiPicker(false);
+  };
+
+  const handleEmojiClick = (emojiData) => {
+    setNewMessage((prev) => prev + emojiData.emoji);
+  };
+
+  const handleImageSelect = async (e) => {
+    const file = e.target.files[0];
+    if (!file || !file.type.startsWith("image/")) {
+      alert("Please select an image file");
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      alert("Image size must be less than 5MB");
+      return;
+    }
+
+    setUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append("image", file);
+
+      const response = await axios.post("/api/upload/image", formData, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+
+      // Send image message
+      if (socket) {
+        socket.emit("send-message", {
+          conversationId: conversation._id,
+          content: "📷 Image",
+          senderId: currentUser.id || currentUser._id,
+          messageType: "image",
+          fileUrl: response.data.url,
+        });
+      }
+    } catch (error) {
+      console.error("Error uploading image:", error);
+      alert("Failed to upload image. Please try again.");
+    } finally {
+      setUploading(false);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+    }
   };
 
   const getConversationName = () => {
@@ -144,20 +207,48 @@ const ChatArea = ({ conversation, currentUser }) => {
     return otherUser?.avatar || "";
   };
 
-  const getOtherUserStatus = () => {
+  const getOtherUser = () => {
     if (conversation.isGroup) return null;
-    const otherUser = conversation.participants.find(
-      (p) => p._id !== currentUser.id,
-    );
+    return conversation.participants.find((p) => p._id !== currentUser.id);
+  };
+
+  const getOtherUserStatus = () => {
+    const otherUser = getOtherUser();
     return otherUser?.status;
   };
 
   const getOtherUserLastSeen = () => {
-    if (conversation.isGroup) return null;
-    const otherUser = conversation.participants.find(
-      (p) => p._id !== currentUser.id,
-    );
+    const otherUser = getOtherUser();
     return otherUser?.lastSeen;
+  };
+
+  const handleAvatarClick = () => {
+    const otherUser = getOtherUser();
+    if (otherUser && onViewProfile) {
+      onViewProfile(otherUser);
+    }
+  };
+
+  const handleMessageAvatarClick = (sender) => {
+    if (onViewProfile && sender._id !== currentUser.id) {
+      onViewProfile(sender);
+    }
+  };
+
+  const renderMessage = (message) => {
+    if (message.messageType === "image" && message.fileUrl) {
+      return (
+        <div className="max-w-xs">
+          <img
+            src={message.fileUrl}
+            alt="Shared image"
+            className="rounded-lg cursor-pointer hover:opacity-90 transition"
+            onClick={() => setPreviewImage(message.fileUrl)}
+          />
+        </div>
+      );
+    }
+    return <p className="break-words">{message.content}</p>;
   };
 
   if (!conversation) {
@@ -184,11 +275,14 @@ const ChatArea = ({ conversation, currentUser }) => {
       <div className="bg-white border-b border-gray-200 p-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center space-x-3">
-            <div className="relative">
+            <div 
+              className="relative cursor-pointer"
+              onClick={handleAvatarClick}
+            >
               <img
                 src={getConversationAvatar()}
                 alt={getConversationName()}
-                className="w-10 h-10 rounded-full object-cover"
+                className="w-10 h-10 rounded-full object-cover hover:opacity-80 transition"
               />
               {!conversation.isGroup && getOtherUserStatus() === "online" && (
                 <div className="absolute bottom-0 right-0 w-3 h-3 bg-green-500 rounded-full border-2 border-white"></div>
@@ -240,7 +334,8 @@ const ChatArea = ({ conversation, currentUser }) => {
                 <img
                   src={message.sender.avatar}
                   alt={message.sender.username}
-                  className="w-8 h-8 rounded-full object-cover"
+                  className="w-8 h-8 rounded-full object-cover cursor-pointer hover:opacity-80 transition"
+                  onClick={() => handleMessageAvatarClick(message.sender)}
                 />
               )}
               {!showAvatar && !isOwn && <div className="w-8"></div>}
@@ -260,7 +355,7 @@ const ChatArea = ({ conversation, currentUser }) => {
                       : "bg-white text-gray-800 rounded-bl-none shadow-sm"
                   }`}
                 >
-                  <p className="break-words">{message.content}</p>
+                  {renderMessage(message)}
                 </div>
                 <span className="text-xs text-gray-500 mt-1 mx-2">
                   {formatMessageTime(message.createdAt)}
@@ -291,22 +386,77 @@ const ChatArea = ({ conversation, currentUser }) => {
         <div ref={messagesEndRef} />
       </div>
 
+      {/* Image Preview Modal */}
+      {previewImage && (
+        <div 
+          className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4"
+          onClick={() => setPreviewImage(null)}
+        >
+          <button
+            className="absolute top-4 right-4 p-2 bg-white/10 hover:bg-white/20 rounded-full transition"
+            onClick={() => setPreviewImage(null)}
+          >
+            <X className="w-6 h-6 text-white" />
+          </button>
+          <img
+            src={previewImage}
+            alt="Preview"
+            className="max-w-full max-h-full object-contain rounded-lg"
+            onClick={(e) => e.stopPropagation()}
+          />
+        </div>
+      )}
+
       {/* Message Input */}
       <div className="bg-white border-t border-gray-200 p-4">
+        {/* Emoji Picker */}
+        {showEmojiPicker && (
+          <div 
+            ref={emojiPickerRef}
+            className="absolute bottom-20 left-4 z-50"
+          >
+            <EmojiPicker
+              onEmojiClick={handleEmojiClick}
+              theme="light"
+              emojiStyle="native"
+              height={350}
+              width={300}
+            />
+          </div>
+        )}
+
         <form
           onSubmit={handleSendMessage}
           className="flex items-center space-x-2"
         >
+          {/* Hidden file input */}
+          <input
+            type="file"
+            ref={fileInputRef}
+            onChange={handleImageSelect}
+            accept="image/*"
+            className="hidden"
+          />
+
           <button
             type="button"
-            className="p-2 hover:bg-gray-100 rounded-lg transition"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={uploading}
+            className="p-2 hover:bg-gray-100 rounded-lg transition disabled:opacity-50"
+            title="Send image"
           >
-            <Paperclip className="w-5 h-5 text-gray-600" />
+            {uploading ? (
+              <div className="w-5 h-5 border-2 border-primary-500 border-t-transparent rounded-full animate-spin"></div>
+            ) : (
+              <Paperclip className="w-5 h-5 text-gray-600" />
+            )}
           </button>
 
           <button
             type="button"
-            className="p-2 hover:bg-gray-100 rounded-lg transition"
+            onClick={() => setShowEmojiPicker(!showEmojiPicker)}
+            className={`p-2 hover:bg-gray-100 rounded-lg transition ${showEmojiPicker ? "bg-gray-100" : ""}`}
+            title="Add emoji"
           >
             <Smile className="w-5 h-5 text-gray-600" />
           </button>
