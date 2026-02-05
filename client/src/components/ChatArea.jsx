@@ -8,12 +8,16 @@ import {
   Smile,
   X,
   Image as ImageIcon,
+  FileText,
+  Sparkles,
 } from "lucide-react";
 import EmojiPicker from "emoji-picker-react";
 import { useSocket } from "../context/SocketContext";
 import { formatMessageTime, formatLastSeen } from "../utils/dateUtils";
 import axios from "../config/axios";
 import { toast } from "react-toastify";
+import SmartReplies from "./SmartReplies";
+import ChatSummary from "./ChatSummary";
 
 const ChatArea = ({ conversation, currentUser, onViewProfile }) => {
   const [messages, setMessages] = useState([]);
@@ -23,6 +27,9 @@ const ChatArea = ({ conversation, currentUser, onViewProfile }) => {
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [previewImage, setPreviewImage] = useState(null);
+  const [showSummary, setShowSummary] = useState(false);
+  const [aiTyping, setAiTyping] = useState(false);
+  const [lastIncomingMessage, setLastIncomingMessage] = useState(null);
   const messagesEndRef = useRef(null);
   const typingTimeoutRef = useRef(null);
   const fileInputRef = useRef(null);
@@ -51,6 +58,10 @@ const ChatArea = ({ conversation, currentUser, onViewProfile }) => {
         if (message.conversation === conversation?._id) {
           setMessages((prev) => [...prev, message]);
           scrollToBottom();
+          // Track last incoming message for smart replies (not from current user and not AI)
+          if (message.sender._id !== currentUser.id && !message.content.startsWith("🤖 AI:")) {
+            setLastIncomingMessage(message);
+          }
         }
       });
 
@@ -66,10 +77,26 @@ const ChatArea = ({ conversation, currentUser, onViewProfile }) => {
         }
       });
 
+      // AI typing indicator
+      socket.on("ai-typing", ({ conversationId, isTyping }) => {
+        if (conversationId === conversation?._id) {
+          setAiTyping(isTyping);
+        }
+      });
+
+      // AI response handler
+      socket.on("ai-response", ({ conversationId, error }) => {
+        if (conversationId === conversation?._id && error) {
+          toast.error(error);
+        }
+      });
+
       return () => {
         socket.off("new-message");
         socket.off("user-typing");
         socket.off("user-stop-typing");
+        socket.off("ai-typing");
+        socket.off("ai-response");
       };
     }
   }, [socket, conversation, currentUser]);
@@ -132,9 +159,15 @@ const ChatArea = ({ conversation, currentUser, onViewProfile }) => {
 
     if (!newMessage.trim() || !socket) return;
 
+    const trimmedMessage = newMessage.trim();
+    
+    // Check for @AI mention (case-insensitive, handles @AI, @ai, @Ai etc.)
+    // Matches: "@AI question" or "@ai question" anywhere in the message
+    const aiMentionMatch = trimmedMessage.match(/@ai\s+(.+)/i);
+    
     const messageData = {
       conversationId: conversation._id,
-      content: newMessage.trim(),
+      content: trimmedMessage,
       senderId: currentUser.id || currentUser._id,
       messageType: "text",
     };
@@ -143,6 +176,40 @@ const ChatArea = ({ conversation, currentUser, onViewProfile }) => {
     setNewMessage("");
     setTyping(false);
     setShowEmojiPicker(false);
+
+    // If @AI was mentioned, send to AI
+    if (aiMentionMatch) {
+      const aiQuery = aiMentionMatch[1];
+      const recentHistory = messages.slice(-10).map((msg) => ({
+        content: msg.content,
+        isAI: msg.content?.startsWith("🤖 AI:") || false,
+      }));
+
+      console.log("Sending AI chat request:", aiQuery);
+      
+      socket.emit("ai-chat", {
+        conversationId: conversation._id,
+        message: aiQuery,
+        userId: currentUser.id || currentUser._id,
+        history: recentHistory,
+      });
+    }
+  };
+
+  // Handle smart reply selection
+  const handleSmartReplySelect = (reply) => {
+    // Auto-send the reply directly without setting in text box
+    if (socket) {
+      const messageData = {
+        conversationId: conversation._id,
+        content: reply,
+        senderId: currentUser.id || currentUser._id,
+        messageType: "text",
+      };
+      socket.emit("send-message", messageData);
+      setLastIncomingMessage(null);
+      setNewMessage(""); // Clear any existing text
+    }
   };
 
   const handleEmojiClick = (emojiData) => {
@@ -309,6 +376,13 @@ const ChatArea = ({ conversation, currentUser, onViewProfile }) => {
           </div>
 
           <div className="flex items-center space-x-2">
+            <button 
+              onClick={() => setShowSummary(true)}
+              className="p-2 hover:bg-gray-100 rounded-lg transition group"
+              title="Summarize conversation"
+            >
+              <FileText className="w-5 h-5 text-gray-600 group-hover:text-primary-500" />
+            </button>
             <button className="p-2 hover:bg-gray-100 rounded-lg transition">
               <Phone className="w-5 h-5 text-gray-600" />
             </button>
@@ -388,6 +462,27 @@ const ChatArea = ({ conversation, currentUser, onViewProfile }) => {
           </div>
         )}
 
+        {/* AI Typing Indicator */}
+        {aiTyping && (
+          <div className="flex items-center space-x-2">
+            <div className="bg-gradient-to-r from-purple-100 to-primary-100 rounded-full px-4 py-2 flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-primary-500 animate-pulse" />
+              <span className="text-sm text-gray-600">AI is thinking</span>
+              <div className="flex space-x-1">
+                <div className="w-1.5 h-1.5 bg-primary-500 rounded-full animate-bounce"></div>
+                <div
+                  className="w-1.5 h-1.5 bg-primary-500 rounded-full animate-bounce"
+                  style={{ animationDelay: "0.1s" }}
+                ></div>
+                <div
+                  className="w-1.5 h-1.5 bg-primary-500 rounded-full animate-bounce"
+                  style={{ animationDelay: "0.2s" }}
+                ></div>
+              </div>
+            </div>
+          </div>
+        )}
+
         <div ref={messagesEndRef} />
       </div>
 
@@ -411,6 +506,21 @@ const ChatArea = ({ conversation, currentUser, onViewProfile }) => {
           />
         </div>
       )}
+
+      {/* Chat Summary Modal */}
+      {showSummary && (
+        <ChatSummary
+          conversationId={conversation._id}
+          onClose={() => setShowSummary(false)}
+        />
+      )}
+
+      {/* Smart Replies */}
+      <SmartReplies
+        lastMessage={lastIncomingMessage}
+        onSelectReply={handleSmartReplySelect}
+        conversationId={conversation._id}
+      />
 
       {/* Message Input */}
       <div className="bg-white border-t border-gray-200 p-4">
@@ -470,7 +580,7 @@ const ChatArea = ({ conversation, currentUser, onViewProfile }) => {
               setNewMessage(e.target.value);
               handleTyping();
             }}
-            placeholder="Type a message..."
+            placeholder="Type a message... (use @AI to chat with AI)"
             className="flex-1 px-4 py-2 border border-gray-300 rounded-full focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
           />
 

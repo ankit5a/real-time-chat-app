@@ -9,9 +9,11 @@ const authRoutes = require("./routes/auth");
 const conversationRoutes = require("./routes/conversations");
 const messageRoutes = require("./routes/messages");
 const uploadRoutes = require("./routes/upload");
+const aiRoutes = require("./routes/ai");
 const User = require("./models/User");
 const Message = require("./models/Message");
 const Conversation = require("./models/Conversation");
+const aiService = require("./services/aiService");
 
 const app = express();
 const server = http.createServer(app);
@@ -31,6 +33,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/conversations", conversationRoutes);
 app.use("/api/messages", messageRoutes);
 app.use("/api/upload", uploadRoutes);
+app.use("/api/ai", aiRoutes);
 
 // MongoDB connection
 const MONGODB_URI =
@@ -162,6 +165,71 @@ io.on("connection", (socket) => {
       }
     } catch (error) {
       console.error("Error marking message as read:", error);
+    }
+  });
+
+  // AI Chat - handle @AI mentions
+  socket.on("ai-chat", async (data) => {
+    console.log("Received ai-chat event:", JSON.stringify(data, null, 2));
+    try {
+      const { conversationId, message, userId, history } = data;
+
+      if (!aiService.isConfigured()) {
+        console.log("AI service not configured - missing GEMINI_API_KEY");
+        socket.emit("ai-response", {
+          conversationId,
+          error: "AI service is not configured. Please add GEMINI_API_KEY to your .env file.",
+        });
+        return;
+      }
+
+      console.log("AI service configured, processing request...");
+
+      // Emit typing indicator
+      socket.emit("ai-typing", { conversationId, isTyping: true });
+
+      // Get AI response
+      const aiResponse = await aiService.chatWithAI(message, history || []);
+      console.log("AI response received:", aiResponse.substring(0, 100) + "...");
+
+      // Stop typing indicator
+      socket.emit("ai-typing", { conversationId, isTyping: false });
+
+      // Create AI message in database
+      const aiMessage = new Message({
+        conversation: conversationId,
+        sender: userId, // AI message tagged with user who triggered it
+        content: `🤖 AI: ${aiResponse}`,
+        messageType: "text",
+      });
+
+      await aiMessage.save();
+      await aiMessage.populate("sender", "username avatar");
+
+      // Update conversation's last message
+      await Conversation.findByIdAndUpdate(conversationId, {
+        lastMessage: aiMessage._id,
+        updatedAt: new Date(),
+      });
+
+      // Emit the AI response to all users in conversation
+      io.to(conversationId).emit("new-message", aiMessage);
+
+      // Send AI response event
+      socket.emit("ai-response", {
+        conversationId,
+        response: aiResponse,
+        messageId: aiMessage._id,
+      });
+      
+      console.log("AI chat complete - message saved and emitted");
+    } catch (error) {
+      console.error("Error in AI chat:", error.message || error);
+      socket.emit("ai-typing", { conversationId: data.conversationId, isTyping: false });
+      socket.emit("ai-response", {
+        conversationId: data.conversationId,
+        error: `Failed to get AI response: ${error.message || "Unknown error"}`,
+      });
     }
   });
 

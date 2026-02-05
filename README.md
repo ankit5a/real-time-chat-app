@@ -42,6 +42,13 @@ A modern, full-featured real-time chat application built with MERN stack (MongoD
 - 🔄 **Auto-scroll** - Smooth scrolling to latest messages
 - ⚡ **Fast & responsive** - Optimized performance
 
+### 🤖 AI-Powered Features (NEW!)
+
+- **@AI Chatbot** - Type `@AI [question]` in any chat to get AI responses
+- **Smart Replies** - AI-generated quick reply suggestions appear automatically
+- **Chat Summarization** - One-click AI summary of entire conversations
+- **Powered by Google Gemini** - Free, fast, and high-quality AI
+
 ## 🛠️ Tech Stack
 
 ### Frontend
@@ -61,17 +68,18 @@ A modern, full-featured real-time chat application built with MERN stack (MongoD
 
 ### Backend
 
-| Technology | Purpose               |
-| ---------- | --------------------- |
-| Node.js    | Runtime Environment   |
-| Express.js | Web Framework         |
-| MongoDB    | Database              |
-| Mongoose   | ODM for MongoDB       |
-| Socket.io  | Real-time Engine      |
-| JWT        | Authentication        |
-| bcryptjs   | Password Hashing      |
-| CORS       | Cross-Origin Support  |
-| dotenv     | Environment Variables |
+| Technology           | Purpose               |
+| -------------------- | --------------------- |
+| Node.js              | Runtime Environment   |
+| Express.js           | Web Framework         |
+| MongoDB              | Database              |
+| Mongoose             | ODM for MongoDB       |
+| Socket.io            | Real-time Engine      |
+| JWT                  | Authentication        |
+| bcryptjs             | Password Hashing      |
+| Google Generative AI | AI Features (Gemini)  |
+| CORS                 | Cross-Origin Support  |
+| dotenv               | Environment Variables |
 
 ## 📦 Installation
 
@@ -169,6 +177,9 @@ MONGODB_URI=mongodb://localhost:27017/chatapp
 
 JWT_SECRET=your-super-secret-jwt-key-change-in-production
 CLIENT_URL=http://localhost:5173
+
+# AI Features - Get FREE API key at: https://aistudio.google.com/apikey
+GEMINI_API_KEY=your-gemini-api-key
 ```
 
 ### Client Configuration (`client/.env`)
@@ -237,6 +248,14 @@ DELETE /api/messages/:messageId             Delete message
 PATCH  /api/messages/:messageId/read        Mark message as read
 ```
 
+### AI Routes
+
+```
+POST   /api/ai/smart-replies               Get AI-suggested quick replies
+POST   /api/ai/summarize                   Get AI summary of conversation
+POST   /api/ai/chat                        Send message to AI chatbot
+```
+
 ## 🔌 Socket Events
 
 ### Client → Server
@@ -246,6 +265,7 @@ PATCH  /api/messages/:messageId/read        Mark message as read
 - `send-message` - Send new message
 - `typing-start` - User starts typing
 - `typing-stop` - User stops typing
+- `ai-chat` - Send @AI message to get AI response
 
 ### Server → Client
 
@@ -254,6 +274,8 @@ PATCH  /api/messages/:messageId/read        Mark message as read
 - `user-status-change` - User online/offline
 - `conversation-updated` - Conversation update
 - `message-read-update` - Message read status
+- `ai-typing` - AI is generating response
+- `ai-response` - AI response received
 
 ## 🎯 Project Structure
 
