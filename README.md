@@ -1,4 +1,4 @@
-# 💬 Real-Time Chat Application
+# 💬 AI Powered Real-Time Chat Application
 
 A modern, full-featured real-time chat application built with MERN stack (MongoDB, Express, React, Node.js) and Socket.io for instant messaging.
 
